@@ -80,13 +80,16 @@ const Audio3 = (() => {
     return !!(ix.files && ix.files[sid]);
   }
   // صوت المقطع: تسجيل المعلم إن وُجد، وإلا يرجع false
-  async function playSyl(sid) {
+  async function playSyl(sid, opt = {}) {
     stop();
+    const tok = playToken;
     let url = local.get(sid);
     if (!url) { const ix = await loadSylIndex(); if (ix.files && ix.files[sid]) url = 'audio/syllables/hamza/' + ix.files[sid]; }
     if (!url) return false;
     el.src = url; el.playbackRate = 1;
     try { await el.play(); } catch (e) { return false; }
+    // wait: ينتظر حتى ينتهي الصوت أو يُوقف
+    if (opt.wait) await new Promise(res => { const t = setInterval(() => { if (tok !== playToken || el.ended || el.paused) { clearInterval(t); res(); } }, 80); });
     return true;
   }
   function setLocal(sid, blob) {

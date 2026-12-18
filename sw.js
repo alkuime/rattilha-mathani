@@ -1,5 +1,5 @@
 // عامل الخدمة للمثاني 3.0: الواجهة والبيانات تعمل دون إنترنت، والصوت والخطوط تُحفظ عند أول استعمال
-const SHELL = 'mt3-shell-3.2.0', RUNTIME = 'mt3-runtime-v1';
+const SHELL = 'mt3-shell-3.3.0', RUNTIME = 'mt3-runtime-v1';
 const FILES = ['./', 'index.html', 'manifest.json', 'css/app.css', 'js/app.js', 'js/audio.js', 'js/studio.js',
   'data/fatiha.json', 'audio/syllables/hamza/index.json', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png'];
 const RUNTIME_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'api.quran.com', 'verses.quran.com', 'audio.qurancdn.com'];
