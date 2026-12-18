@@ -1,11 +1,11 @@
 {
   "name": "رتّلها • المَثاني",
   "short_name": "المثاني",
-  "description": "تعلّم قراءة سورة الفاتحة قراءة صحيحة",
+  "description": "تعلّم قراءة سورة الفاتحة قراءة صحيحة في سبعة مستويات",
   "lang": "ar", "dir": "rtl",
   "start_url": "./", "scope": "./",
-  "display": "standalone", "orientation": "any",
-  "background_color": "#FAF8F3", "theme_color": "#0369A1",
+  "display": "standalone", "orientation": "portrait",
+  "background_color": "#F7F3EA", "theme_color": "#0B5C7A",
   "icons": [
     { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
