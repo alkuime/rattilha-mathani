@@ -1,7 +1,7 @@
 // المثاني 3.0 — تعلّم الفاتحة في سبعة مستويات: المقاطع ثم الكلمات ثم الآية
 'use strict';
 {
-const VERSION = '3.1.0';
+const VERSION = '3.2.0';
 const KEY = 'mt3_state';
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -20,9 +20,9 @@ const S = (() => {
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const lvState = n => (S.lv[n] = S.lv[n] || {});
 const lvDone = n => !!lvState(n).ayah;
-const unlocked = n => n === 1 || lvDone(n - 1);
+const unlocked = () => true; // لا أقفال: كل المستويات مفتوحة
 const current = () => { for (let n = 1; n <= 7; n++) if (!lvDone(n)) return n; return 7; };
-const nextStation = n => { const l = lvState(n); return !l.syl ? 'syl' : !l.words ? 'words' : !l.ayah ? 'ayah' : null; };
+const nextStation = n => { const l = lvState(n); return !l.words ? 'words' : !l.ayah ? 'ayah' : null; };
 const STN = { syl: 'المقاطع', words: 'الكلمات', ayah: 'الآية' };
 function applySettings() {
   document.documentElement.dataset.font = S.set.font;
@@ -53,12 +53,12 @@ function ayahHTML(L, opt = {}) {
 }
 const HELP = {
   home: 'اضغط الزر الأزرق الكبير لتكمل من حيث توقفت. كل مستوى آية من الفاتحة.',
-  level: 'في كل مستوى ثلاث محطات بالترتيب: المقاطع، ثم الكلمات، ثم الآية.',
+  level: 'في كل مستوى تتعلّم كلمات الآية كلمة كلمة، ثم تقرأ الآية كاملة.',
   syl: 'اضغط «اسمع»، ثم ردّد المقطع بصوتك، ثم اضغط «التالي».',
   quiz: 'انظر إلى المكان المعلَّم في الكلمة، واختر المقطع المناسب له.',
   word: 'اضغط أي مقطع لتسمعه، ثم اسمع الكلمة كاملة، ثم سجّل صوتك وقارن.',
   order: 'اضغط المقاطع بالترتيب الصحيح لتكوّن الكلمة.',
-  ayah: 'اسمع الآية، ثم اقرأها. في الاختبار تختفي الكلمات شيئاً فشيئاً.',
+  ayah: 'اسمع الآية، ثم اقرأها بصوتك، ثم اضغط «قرأتها».',
   default: 'اضغط الزر الكبير في أسفل الشاشة للمتابعة، وزر السهم للرجوع.',
 };
 let helpKey = 'default';
@@ -71,8 +71,9 @@ V.welcome = () => {
   return `<main><div class="cele"><img src="assets/icons/icon-192.png" alt="" width="120" height="120" style="border-radius:28px">
   <h2 style="font-size:1.5em">أهلاً بك في المثاني</h2>
   <p class="lead">تتعلّم هنا قراءة سورة الفاتحة قراءة صحيحة، آيةً آية.</p></div>
-  <div class="card"><p style="margin:0">لكل آية مستوى، وفي كل مستوى ثلاث خطوات:</p>
-  <ol style="margin:8px 0 0; padding-inline-start:1.4em"><li>تتعلّم <b>مقاطع</b> الآية الصغيرة.</li><li>تجمعها في <b>كلمات</b>.</li><li>تقرأ <b>الآية</b> كاملة.</li></ol></div>
+  <div class="card"><p style="margin:0">لكل آية مستوى، وفي كل مستوى خطوتان:</p>
+  <ol style="margin:8px 0 0; padding-inline-start:1.4em"><li>تتعلّم <b>كلمات</b> الآية كلمة كلمة.</li><li>تقرأ <b>الآية</b> كاملة.</li></ol>
+  <p style="margin:8px 0 0" class="muted">إن صعبت عليك كلمة، تتعلّمها مقطعاً مقطعاً.</p></div>
   <p class="center muted">زر «؟» في أعلى كل شاشة يشرح لك ما تفعل.</p></main>
   ${dock(btn('ابدأ', 'data-act="welcomed"', 'main'))}`;
 };
@@ -86,10 +87,10 @@ V.home = () => {
     `data-go="#${allDone ? 'ayat' : 'st/' + c + '/' + ns}"`, 'main')}
   <h2>المستويات السبعة</h2>
   <ol class="ladder">${D.levels.map(L => { const n = L.n, d = lvDone(n), u = unlocked(n), now = n === c && !allDone;
-    const st = lvState(n), k = (st.syl ? 1 : 0) + (st.words ? 1 : 0) + (st.ayah ? 1 : 0);
-    return `<li><button class="lv ${d ? 'done' : ''} ${now ? 'now' : ''} ${u ? '' : 'lock'}" data-go="#lv/${n}" ${u ? '' : 'aria-disabled="true"'}>
-      <span class="num">${d ? '✓' : AR(n)}</span><span><span class="t">${esc(L.text)}</span><span class="s">${d ? 'أتممته' : u ? `${AR(k)} من ٣ خطوات` : 'يُفتح بعد إتمام ما قبله'}</span></span>
-      <span class="st" aria-hidden="true">${u ? '‹' : '🔒'}</span></button></li>`; }).join('')}</ol>
+    const st = lvState(n), k = (st.words ? 1 : 0) + (st.ayah ? 1 : 0);
+    return `<li><button class="lv ${d ? 'done' : ''} ${now ? 'now' : ''} " data-go="#lv/${n}">
+      <span class="num">${d ? '✓' : AR(n)}</span><span><span class="t">${esc(L.text)}</span><span class="s">${d ? 'أتممته' : k ? 'بدأته' : 'لم تبدأه'}</span></span>
+      <span class="st" aria-hidden="true">‹</span></button></li>`; }).join('')}</ol>
   <h2>المسارات</h2>
   <div class="row">${btn('المقاطع', 'data-go="#syls"', 'soft')}${btn('الكلمات', 'data-go="#words"', 'soft')}${btn('الآيات', 'data-go="#ayat"', 'soft')}</div>
   <div class="row">${btn('⚙ الإعدادات', 'data-go="#settings"')}</div>
@@ -98,19 +99,13 @@ V.home = () => {
 
 V.lv = n => {
   n = +n; helpKey = 'level';
-  if (!unlocked(n)) { toast('أتمم المستوى السابق أولاً'); return V.home(); }
   const L = D.levels[n - 1], st = lvState(n), ns = nextStation(n);
-  const sylCount = L.new.length || uniq(L).length;
-  const items = [
-    ['syl', 'المقاطع', L.new.length === 1 ? 'مقطع جديد واحد، ومراجعة الباقي' : L.new.length ? `${AR(L.new.length)} مقاطع جديدة` : `مراجعة ${AR(sylCount)} مقاطع تعلّمتها`],
-    ['words', 'الكلمات', `${AR(L.words.length)} كلمات`],
-    ['ayah', 'الآية', 'اسمع واقرأ واختبر نفسك'],
-  ];
+  const items = [['words', 'الكلمات', `${AR(L.words.length)} كلمات، كلمة كلمة`], ['ayah', 'الآية', 'اسمعها واقرأها']];
   return `${top(`المستوى ${ORD[n - 1]}`, `الآية ${AR(n)} من ٧`)}<main>
   <div class="card">${ayahHTML(L)}</div>
-  <div class="stations">${items.map(([k, t, s], i) => { const d = st[k], open = d || k === ns || (i === 0) || st[items[i - 1][0]];
-    return `<button class="stn ${d ? 'done' : ''} ${k === ns ? 'now' : ''} ${open ? '' : 'lock'}" data-go="#st/${n}/${k}" ${open ? '' : 'aria-disabled="true"'}>
-    <span class="n">${d ? '✓' : AR(i + 1)}</span><span><b>${t}</b><span>${s}</span></span><span aria-hidden="true">${open ? '‹' : '🔒'}</span></button>`; }).join('')}</div></main>
+  <div class="stations">${items.map(([k, t, sub], i) => `<button class="stn ${st[k] ? 'done' : ''} ${k === ns ? 'now' : ''}" data-go="#st/${n}/${k}">
+    <span class="n">${st[k] ? '✓' : AR(i + 1)}</span><span><b>${t}</b><span>${sub}</span></span><span aria-hidden="true">‹</span></button>`).join('')}</div>
+  <p class="muted center" style="font-size:.9em">إن صعبت عليك كلمة، اضغط «صعبة عليّ» لتتعلّمها مقطعاً مقطعاً.</p></main>
   ${dock(ns ? btn(`ابدأ: ${STN[ns]}`, `data-go="#st/${n}/${ns}"`, 'main') : btn(n < 7 ? 'المستوى التالي' : 'إلى البداية', `data-go="${n < 7 ? '#lv/' + (n + 1) : '#'}"`, 'main'))}`;
 };
 function uniq(L) { return [...new Set(L.seq.map(x => x.s))]; }
@@ -132,14 +127,21 @@ function sylCard(id, ctx) {
 
 V.st = (n, kind, i, extra) => {
   n = +n; const L = D.levels[n - 1];
-  if (!unlocked(n)) return V.home();
-  if (kind === 'syl') return stSyl(L, +(i || 0));
-  if (kind === 'quiz') return stQuiz(L, +(i || 0));
-  if (kind === 'words') return stWords(L, +(i || 0));
-  if (kind === 'order') return stOrder(L, +(i || 0));
+  if (kind === 'help') return stHelp(L, +(i || 0), +(extra || 0));
   if (kind === 'ayah') return stAyah(L);
-  return V.lv(n);
+  return stWords(L, kind === 'words' ? +(i || 0) : 0);
 };
+// «صعبة عليّ»: مقاطع الكلمة واحداً واحداً ثم الرجوع إليها
+function stHelp(L, wi, k) {
+  helpKey = 'syl';
+  const list = [...new Set(L.words[wi].syl.map(x => L.seq[x].s))], back = `#st/${L.n}/words/${wi}`;
+  if (k >= list.length) { location.replace(back); return ''; }
+  return `${top(`مقاطع «${esc(L.words[wi].t)}»`, `المقطع ${AR(k + 1)} من ${AR(list.length)}`, back)}<main>
+  <div class="bar"><i style="width:${(k + 1) / list.length * 100}%"></i></div>
+  <div class="card center"><div class="q" style="font-size:calc(var(--q)*1.1)">${esc(L.words[wi].t)}</div>${chipsOf(L, wi, list[k])}</div>
+  ${sylCard(list[k])}</main>
+  ${dock(k > 0 ? btn('السابق', `data-go="#st/${L.n}/help/${wi}/${k - 1}"`) : '', btn(k + 1 < list.length ? 'المقطع التالي' : 'رجوع إلى الكلمة', `data-go="${k + 1 < list.length ? `#st/${L.n}/help/${wi}/${k + 1}` : back}"`, 'main'))}`;
+}
 function stSyl(L, i) {
   helpKey = 'syl';
   const list = sylList(L);
@@ -185,7 +187,8 @@ function wordCard(L, wi) {
   const w = L.words[wi], key = L.n + ':' + wi;
   return `<div class="card center"><div class="big">${esc(w.t)}</div>
     <p class="muted" style="margin:0">اضغط أي مقطع لتسمعه</p>${chipsOf(L, wi)}
-    <div class="row">${btn('<span class="ic">🔊</span> اسمع الكلمة', `data-act="pword" data-a="${L.n}" data-w="${wi}"`, 'soft')}</div></div>
+    <div class="row">${btn('<span class="ic">🔊</span> اسمع الكلمة', `data-act="pword" data-a="${L.n}" data-w="${wi}"`, 'soft')}
+    ${btn('صعبة عليّ؟ تعلّمها مقطعاً مقطعاً', `data-go="#st/${L.n}/help/${wi}/0"`)}</div></div>
   ${w.tip ? `<div class="tip"><b>انتبه:</b> ${esc(w.tip)}</div>` : ''}
   <button class="toggle" data-act="reveal" data-t="m${key}" aria-pressed="false"><span>المعنى</span><span class="muted">اضغط لإظهاره</span></button>
   <div class="reveal card" id="m${key}">${esc(w.meaning)}</div>
@@ -195,11 +198,11 @@ function wordCard(L, wi) {
 }
 function stWords(L, i) {
   helpKey = 'word';
-  if (i >= L.words.length) { location.replace(`#st/${L.n}/order/0`); return ''; }
+  if (i >= L.words.length) { lvState(L.n).words = true; save(); location.replace(`#st/${L.n}/ayah`); return ''; }
   return `${top(`الكلمات • المستوى ${ORD[L.n - 1]}`, '', `#lv/${L.n}`)}<main>
   <p class="step">الكلمة ${AR(i + 1)} من ${AR(L.words.length)}</p><div class="bar"><i style="width:${(i + 1) / L.words.length * 100}%"></i></div>
   ${wordCard(L, i)}</main>
-  ${dock(i > 0 ? btn('السابق', `data-go="#st/${L.n}/words/${i - 1}"`) : '', btn(i + 1 < L.words.length ? 'الكلمة التالية' : 'تمرين قصير', `data-go="#st/${L.n}/words/${i + 1}"`, 'main'))}`;
+  ${dock(i > 0 ? btn('السابق', `data-go="#st/${L.n}/words/${i - 1}"`) : '', btn(i + 1 < L.words.length ? 'الكلمة التالية' : 'إلى الآية', `data-go="#st/${L.n}/words/${i + 1}"`, 'main'))}`;
 }
 // تمرين: رتّب المقاطع لتكوّن الكلمة
 let order = null;
@@ -229,43 +232,21 @@ function stOrder(L, q) {
 let ay = null;
 function stAyah(L) {
   helpKey = 'ayah';
-  if (!ay || ay.n !== L.n) ay = { n: L.n, round: -1 };
-  const rounds = testRounds(L);
-  if (ay.round < 0) {
-    return `${top(`الآية • المستوى ${ORD[L.n - 1]}`, '', `#lv/${L.n}`)}<main>
-    <div class="card">${ayahHTML(L)}</div>
-    <div class="row">${btn('<span class="ic">🔊</span> اسمع الآية', `data-act="payah" data-a="${L.n}"`, 'soft')}${btn('🐢 اسمعها ببطء', `data-act="payah" data-a="${L.n}" data-slow="1"`)}</div>
-    <p class="muted center" style="font-size:.85em">اضغط أي كلمة في الآية لتسمعها وحدها.</p>
-    <div class="row">${btn(myRec.has('a' + L.n) ? '🎙 سجّل من جديد' : '🎙 سجّل قراءتك', `data-act="rec" data-k="a${L.n}"`)}
-    ${myRec.has('a' + L.n) ? btn('▶ اسمع قراءتك ثم القارئ', `data-act="cmpa" data-k="a${L.n}" data-a="${L.n}"`) : ''}</div>
-    ${tafsirBlock(L)}</main>
-    ${dock(btn('ابدأ الاختبار', 'data-act="test0"', 'main'))}`;
-  }
-  if (ay.round >= rounds.length) {
-    lvState(L.n).ayah = true; save();
-    return `${top('مبارك', '', '#')}<main><div class="cele"><div class="badge">★</div>
-    <h2>أتممت المستوى ${ORD[L.n - 1]}</h2><div class="card">${ayahHTML(L)}</div>
-    <p class="lead">${L.n < 7 ? `فُتح لك المستوى ${ORD[L.n]}.` : 'أتممت سورة الفاتحة كلها. بارك الله فيك.'}</p></div></main>
-    ${dock(btn(L.n < 7 ? 'المستوى التالي' : 'إلى البداية', `data-go="${L.n < 7 ? '#lv/' + (L.n + 1) : '#'}"`, 'main'))}`;
-  }
-  const r = rounds[ay.round];
-  return `${top('اختبر نفسك', `${r.label} • ${AR(ay.round + 1)} من ${AR(rounds.length)}`, `#lv/${L.n}`)}<main>
-  <p class="lead center">${r.hide.size ? 'اقرأ الآية بصوتك، والمربعات كلمات مخفية. اضغط المربع إن احتجت أن تراه.' : 'اقرأ الآية بصوتك من أولها إلى آخرها.'}</p>
-  <div class="card">${ayahHTML(L, { hide: r.hide, only: r.only })}</div>
-  <div class="row">${btn('🔊 اسمع للتأكد', `data-act="payah" data-a="${L.n}" ${r.from != null ? `data-from="${r.from}" data-to="${r.to}"` : ''}`, 'soft')}</div></main>
-  ${dock(btn('أعيد', 'data-act="again"'), btn('قرأتها صحيحة ✓', 'data-act="testnext"', 'ok'))}`;
+  if (lvState(L.n).ayah && location.hash.endsWith('/done')) return '';
+  return `${top(`الآية • المستوى ${ORD[L.n - 1]}`, '', `#lv/${L.n}`)}<main>
+  <div class="card">${ayahHTML(L)}</div>
+  <div class="row">${btn('<span class="ic">🔊</span> اسمع الآية', `data-act="payah" data-a="${L.n}"`, 'soft')}${btn('🐢 اسمعها ببطء', `data-act="payah" data-a="${L.n}" data-slow="1"`)}</div>
+  <p class="muted center" style="font-size:.85em">اضغط أي كلمة في الآية لتسمعها وحدها.</p>
+  <div class="row">${btn(myRec.has('a' + L.n) ? '🎙 سجّل من جديد' : '🎙 سجّل قراءتك', `data-act="rec" data-k="a${L.n}"`)}
+  ${myRec.has('a' + L.n) ? btn('▶ اسمع قراءتك ثم القارئ', `data-act="cmpa" data-k="a${L.n}" data-a="${L.n}"`) : ''}</div>
+  ${tafsirBlock(L)}</main>
+  ${dock(btn('قرأتها ✓', `data-act="lvdone" data-n="${L.n}"`, 'ok'))}`;
 }
-function testRounds(L) {
-  const all = L.words.map((_, i) => i), half = new Set(all.filter(i => i % 2 === 1));
-  if (L.parts) {
-    const [p1, p2] = L.parts;
-    return [
-      { label: 'الجزء الأول', hide: new Set(), only: p1, from: p1[0], to: p1[p1.length - 1] },
-      { label: 'الجزء الثاني', hide: new Set(), only: p2, from: p2[0], to: p2[p2.length - 1] },
-      { label: 'بعض الكلمات مخفية', hide: half }, { label: 'الآية كلها مخفية', hide: new Set(all) }];
-  }
-  return [{ label: 'الآية ظاهرة', hide: new Set() }, { label: 'بعض الكلمات مخفية', hide: half }, { label: 'الآية كلها مخفية', hide: new Set(all) }];
-}
+V.done = n => { n = +n; const L = D.levels[n - 1];
+  return `${top('بارك الله فيك', '', '#')}<main><div class="cele"><div class="badge">★</div>
+  <h2>أتممت المستوى ${ORD[n - 1]}</h2><div class="card">${ayahHTML(L)}</div>
+  <p class="lead">${n < 7 ? `ننتقل إلى الآية ${AR(n + 1)}.` : 'أتممت سورة الفاتحة كلها.'}</p></div></main>
+  ${dock(btn(n < 7 ? 'المستوى التالي' : 'إلى البداية', `data-go="${n < 7 ? '#lv/' + (n + 1) : '#'}"`, 'main'))}`; };
 function tafsirBlock(L) {
   if (!S.set.tafsir) return '';
   return `<button class="toggle" data-act="reveal" data-t="taf${L.n}" aria-pressed="false"><span>التفسير الميسّر</span><span class="muted">اضغط لإظهاره</span></button>
@@ -377,6 +358,7 @@ async function onAct(el) {
       return;
     }
     if (a === 'ordnext') { const q = order.q + 1, n = order.n; order = null; location.hash = `#st/${n}/order/${q}`; return; }
+    if (a === 'lvdone') { const st = lvState(+d.n); st.words = true; st.ayah = true; save(); location.hash = `#done/${d.n}`; return; }
     if (a === 'test0') { ay.round = 0; return render(); }
     if (a === 'testnext') { ay.round++; window.scrollTo(0, 0); return render(); }
     if (a === 'again') { toast('لا بأس. اسمع الآية ثم حاول مرة أخرى.'); return; }
