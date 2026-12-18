@@ -1,7 +1,7 @@
 // المثاني 3.0 — تعلّم الفاتحة في سبعة مستويات: المقاطع ثم الكلمات ثم الآية
 'use strict';
 {
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 const KEY = 'mt3_state';
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -143,12 +143,16 @@ V.st = (n, kind, i, extra) => {
 function stSyl(L, i) {
   helpKey = 'syl';
   const list = sylList(L);
-  if (i >= list.length) { location.replace(`#st/${L.n}/quiz/0`); return ''; }
+  if (i >= list.length) {
+    lvState(L.n).syl = true; save();
+    return `${top('أحسنت', '', `#lv/${L.n}`)}<main><div class="cele"><div class="badge">✓</div><h2>أتممت مقاطع المستوى ${ORD[L.n - 1]}</h2>
+    <p class="lead">الخطوة التالية: الكلمات.</p></div></main>${dock(btn('إلى الكلمات', `data-go="#st/${L.n}/words/0"`, 'main'))}`;
+  }
   const part = L.parts ? (L.words.findIndex((_, wi) => syl(list[i]).at.find(p => p.a === L.n && p.w.includes(wi))) >= L.parts[1][0] ? 2 : 1) : 0;
   return `${top(`المقاطع • المستوى ${ORD[L.n - 1]}`, part ? `الجزء ${part === 1 ? 'الأول' : 'الثاني'} من الآية` : '', `#lv/${L.n}`)}<main>
   <p class="step">المقطع ${AR(i + 1)} من ${AR(list.length)}</p><div class="bar"><i style="width:${(i + 1) / list.length * 100}%"></i></div>
   ${sylCard(list[i])}</main>
-  ${dock(i > 0 ? btn('السابق', `data-go="#st/${L.n}/syl/${i - 1}"`) : '', btn(i + 1 < list.length ? 'التالي' : 'اختبر نفسك', `data-go="#st/${L.n}/syl/${i + 1}"`, 'main'))}`;
+  ${dock(i > 0 ? btn('السابق', `data-go="#st/${L.n}/syl/${i - 1}"`) : '', btn(i + 1 < list.length ? 'التالي' : 'أنهيت المقاطع', `data-go="#st/${L.n}/syl/${i + 1}"`, 'main'))}`;
 }
 // اختبار قصير: مكان مقطع في كلمة، واختيار المقطع الصحيح من ثلاثة
 let quiz = null;
@@ -181,7 +185,7 @@ function wordCard(L, wi) {
   const w = L.words[wi], key = L.n + ':' + wi;
   return `<div class="card center"><div class="big">${esc(w.t)}</div>
     <p class="muted" style="margin:0">اضغط أي مقطع لتسمعه</p>${chipsOf(L, wi)}
-    <div class="row">${btn('<span class="ic">🔊</span> اسمع الكلمة من القارئ', `data-act="pword" data-a="${L.n}" data-w="${wi}"`, 'soft')}</div></div>
+    <div class="row">${btn('<span class="ic">🔊</span> اسمع الكلمة', `data-act="pword" data-a="${L.n}" data-w="${wi}"`, 'soft')}</div></div>
   ${w.tip ? `<div class="tip"><b>انتبه:</b> ${esc(w.tip)}</div>` : ''}
   <button class="toggle" data-act="reveal" data-t="m${key}" aria-pressed="false"><span>المعنى</span><span class="muted">اضغط لإظهاره</span></button>
   <div class="reveal card" id="m${key}">${esc(w.meaning)}</div>
@@ -306,29 +310,46 @@ V.settings = () => `${top('الإعدادات')}<main>
   <p class="foot">المثاني ${AR(VERSION)} • النطق مراجع على «المنير في أحكام التجويد» • التفسير: التفسير الميسّر • التلاوة: مشاري العفاسي عبر quran.com</p></main>`;
 
 // ===== أداة التسجيل =====
-let studioRecs = {};
+let studioRecs = {}, studioMode = 'syl';
+// عناصر التسجيل: المقاطع (sNN) والكلمات (wآية_رقم)
+function studioItems() {
+  const ws = D.levels.flatMap(L => L.words.map((w, i) => ({ id: `w${L.n}_${i}`, t: w.t, a: L.n, i })));
+  return [...D.syllables.map(s => ({ id: s.id, t: s.t })), ...ws];
+}
+const isWord = id => id[0] === 'w';
 V.studio = (id) => {
   helpKey = 'default';
   if (id) return studioOne(id);
-  const done = D.syllables.filter(s => studioRecs[s.id]).length;
-  return `${top('أداة تسجيل المقاطع', 'للمعلّم', '#settings')}<main>
-  <p class="lead">سجّل نطقك لكل مقطع، فيصبح صوتك هو المرجع في التطبيق. التسجيلات تُحفظ على هذا الجهاز حتى تصدّرها.</p>
-  <p class="step">سجّلت ${AR(done)} من ${AR(D.syllables.length)}</p><div class="bar"><i style="width:${done / D.syllables.length * 100}%"></i></div>
-  <div class="row">${btn('ابدأ من أول مقطع لم يُسجّل', `data-go="#studio/${(D.syllables.find(s => !studioRecs[s.id]) || D.syllables[0]).id}"`, 'main')}</div>
-  ${D.levels.map(L => L.new.length ? `<h2>الآية ${AR(L.n)}</h2><div class="grid">${L.new.map(i => `<button class="tile ${studioRecs[i] ? 'rec seen' : ''}" data-go="#studio/${i}">${esc(syl(i).t)}</button>`).join('')}</div>` : '').join('')}
-  <h2>التصدير</h2><p class="muted">ملف مضغوط واحد فيه كل التسجيلات بأسماء ثابتة (s01.wav…). أرسله ليُرفع إلى التطبيق.</p>
-  <div class="row">${btn('⬇ صدّر التسجيلات', 'data-act="export"' + (done ? '' : ' disabled'))}</div><div id="dl"></div></main>`;
+  const items = studioItems().filter(x => isWord(x.id) === (studioMode === 'word'));
+  const done = items.filter(x => studioRecs[x.id]).length, kind = studioMode === 'word' ? 'كلمة' : 'مقطع';
+  const groups = studioMode === 'word'
+    ? D.levels.map(L => `<h2>الآية ${AR(L.n)}</h2><div class="wlist">${L.words.map((w, i) => { const k = `w${L.n}_${i}`;
+        return btn(`<span class="q">${esc(w.t)}</span><span class="${studioRecs[k] ? '' : 'muted'}" style="font-size:.8em">${studioRecs[k] ? '✓ مسجّلة' : 'لم تُسجّل'}</span>`, `data-go="#studio/${k}"`); }).join('')}</div>`).join('')
+    : D.levels.map(L => L.new.length ? `<h2>الآية ${AR(L.n)}</h2><div class="grid">${L.new.map(i => `<button class="tile ${studioRecs[i] ? 'rec seen' : ''}" data-go="#studio/${i}">${esc(syl(i).t)}</button>`).join('')}</div>` : '').join('');
+  return `${top('أداة التسجيل', 'للمعلّم', '#settings')}<main>
+  <p class="lead">سجّل نطقك لكل مقطع ولكل كلمة، فيصبح صوتك هو المرجع في التطبيق. التسجيلات تُحفظ على هذا الجهاز حتى تصدّرها.</p>
+  <div class="seg" style="grid-template-columns:1fr 1fr"><button data-act="smode" data-m="syl" aria-pressed="${studioMode === 'syl'}">المقاطع</button><button data-act="smode" data-m="word" aria-pressed="${studioMode === 'word'}">الكلمات</button></div>
+  <p class="step" style="margin-top:14px">سجّلت ${AR(done)} من ${AR(items.length)}</p><div class="bar"><i style="width:${done / items.length * 100}%"></i></div>
+  <div class="row">${btn(`ابدأ من أول ${kind} لم يُسجّل`, `data-go="#studio/${(items.find(x => !studioRecs[x.id]) || items[0]).id}"`, 'main')}</div>
+  ${groups}
+  <h2>التصدير</h2><p class="muted">ملف مضغوط واحد فيه كل تسجيلاتك من المقاطع والكلمات بأسماء ثابتة. أرسله ليُرفع إلى التطبيق.</p>
+  <div class="row">${btn('⬇ صدّر التسجيلات', 'data-act="export"' + (Object.keys(studioRecs).length ? '' : ' disabled'))}</div><div id="dl"></div></main>`;
 };
 function studioOne(id) {
-  const s = syl(id), k = D.syllables.indexOf(s), has = !!studioRecs[id], p = s.at[0], L = D.levels[p.a - 1];
-  const prev = D.syllables[k - 1], next = D.syllables[k + 1];
-  return `${top(`تسجيل المقطع ${AR(k + 1)} من ${AR(D.syllables.length)}`, has ? 'مسجّل ✓' : 'لم يُسجّل', '#studio')}<main>
-  <div class="card center"><div class="big">${esc(s.t)}</div><p class="muted" style="margin:0">من: <span class="q" style="font-size:calc(var(--q)*.7)">${p.w.map(i => esc(L.words[i].t)).join(' ')}</span></p>
-  ${s.madd ? `<p class="muted" style="margin:0">${s.madd === 6 ? 'مدّ ٦ حركات' : s.madd === 2 ? 'مدّ حركتين' : 'وقف: مدّ ٢ أو ٤ أو ٦'}</p>` : ''}</div>
+  const all = studioItems().filter(x => isWord(x.id) === isWord(id)), k = all.findIndex(x => x.id === id);
+  if (k < 0) return V.studio();
+  const it = all[k], has = !!studioRecs[id], prev = all[k - 1], next = all[k + 1], word = isWord(id);
+  let from = '', madd = null;
+  if (word) from = `الآية ${AR(it.a)}`;
+  else { const s = syl(id), p = s.at[0], L = D.levels[p.a - 1]; madd = s.madd;
+    from = `من: <span class="q" style="font-size:calc(var(--q)*.7)">${p.w.map(i => esc(L.words[i].t)).join(' ')}</span>`; }
+  return `${top(`تسجيل ${word ? 'الكلمة' : 'المقطع'} ${AR(k + 1)} من ${AR(all.length)}`, has ? 'مسجّل ✓' : 'لم يُسجّل', '#studio')}<main>
+  <div class="card center"><div class="big">${esc(it.t)}</div><p class="muted" style="margin:0">${from}</p>
+  ${madd ? `<p class="muted" style="margin:0">${madd === 6 ? 'مدّ ٦ حركات' : madd === 2 ? 'مدّ حركتين' : 'وقف: مدّ ٢ أو ٤ أو ٦'}</p>` : ''}</div>
   <div class="row">${btn(Audio3.recording() ? '<span class="rec-dot"></span> أوقف التسجيل' : '🎙 سجّل', 'data-act="srec" data-id="' + id + '"', Audio3.recording() ? 'ok' : '')}
   ${has ? btn('▶ اسمع', `data-act="psyl" data-id="${id}"`, 'soft') : ''}</div>
-  ${has ? `<div class="row">${btn('حذف التسجيل', `data-act="sdel" data-id="${id}"`)}</div>` : ''}
-  <p class="muted center" style="font-size:.85em">انطق المقطع وحده بوضوح بعد الضغط، ثم أوقف. يُقصّ الصمت في أوله وآخره تلقائياً.</p></main>
+  ${studioRecs[id] === 1 ? `<div class="row">${btn('حذف التسجيل', `data-act="sdel" data-id="${id}"`)}</div>` : has ? '<p class="muted center">هذا التسجيل مرفوع في التطبيق. سجّل من جديد لتستبدله.</p>' : ''}
+  <p class="muted center" style="font-size:.85em">انطق ${word ? 'الكلمة وحدها كما تُقرأ موقوفاً عليها' : 'المقطع وحده'} بوضوح بعد الضغط، ثم أوقف. يُقصّ الصمت في أوله وآخره تلقائياً.</p></main>
   ${dock(prev ? btn('السابق', `data-go="#studio/${prev.id}"`) : '', btn(next ? 'التالي' : 'إلى القائمة', `data-go="${next ? '#studio/' + next.id : '#studio'}"`, 'main'))}`;
 }
 
@@ -338,8 +359,8 @@ async function onAct(el) {
   try {
     if (a === 'help') return toast(HELP[helpKey] || HELP.default);
     if (a === 'welcomed') { S.welcomed = 1; save(); return render(); }
-    if (a === 'psyl') { const ok = await Audio3.playSyl(d.id); if (!ok) { const p = syl(d.id).at[0]; toast('صوت المقطع بصوت المعلم يُضاف قريباً. تسمع الآن الكلمة من القارئ.'); await Audio3.playWord(p.a, p.w[0]); } return; }
-    if (a === 'pword') return Audio3.playWord(+d.a, +d.w);
+    if (a === 'psyl') { const ok = await Audio3.playSyl(d.id); if (!ok && d.id[0] === 'w') { const [x, y] = d.id.slice(1).split('_'); return Audio3.playWord(+x, +y); } if (!ok) { const p = syl(d.id).at[0]; toast('صوت المقطع بصوت المعلم يُضاف قريباً. تسمع الآن الكلمة من القارئ.'); await Audio3.playWord(p.a, p.w[0]); } return; }
+    if (a === 'pword') return playWordUI(+d.a, +d.w);
     if (a === 'payah') return playAyahUI(+d.a, { slow: !!d.slow, from: d.from != null ? +d.from : undefined, to: d.to != null ? +d.to : undefined });
     if (a === 'pall') { for (let n = 1; n <= 7; n++) { if (location.hash !== '#ayat') break; await Audio3.playAyah(n); } return; }
     if (a === 'reveal') { const t = document.getElementById(d.t), o = !t.classList.contains('open'); t.classList.toggle('open', o); el.setAttribute('aria-pressed', o); el.lastElementChild.textContent = o ? 'اضغط لإخفائه' : 'اضغط لإظهاره'; return; }
@@ -363,7 +384,7 @@ async function onAct(el) {
       if (Audio3.recording()) { myRec.set(d.k, await Audio3.stopRec()); toast('حُفظ تسجيلك. اضغط «اسمع تسجيلك» للمقارنة.'); return render(); }
       await Audio3.startRec(); el.innerHTML = '<span class="rec-dot"></span> أوقف التسجيل'; el.classList.add('ok'); return;
     }
-    if (a === 'cmp') { await Audio3.playBlob(myRec.get(d.k)); await Audio3.playWord(+d.a, +d.w); return; }
+    if (a === 'cmp') { await Audio3.playBlob(myRec.get(d.k)); await playWordUI(+d.a, +d.w); return; }
     if (a === 'cmpa') { await Audio3.playBlob(myRec.get(d.k)); await playAyahUI(+d.a, {}); return; }
     if (a === 'font') { S.set.font = +d.f; save(); applySettings(); return render(); }
     if (a === 'tafsir') { S.set.tafsir = !S.set.tafsir; save(); return render(); }
@@ -377,11 +398,12 @@ async function onAct(el) {
       }
       await Audio3.startRec(); return render();
     }
+    if (a === 'smode') { studioMode = d.m; return render(); }
     if (a === 'sdel') { await Studio.del(d.id); delete studioRecs[d.id]; Audio3.setLocal(d.id, null); return render(); }
     if (a === 'export') {
-      const { blob, count } = await Studio.exportZip(D.syllables);
+      const { blob, count } = await Studio.exportZip(studioItems());
       const url = URL.createObjectURL(blob), box = $('#dl');
-      box.innerHTML = `<a class="btn ok" href="${url}" download="mathani_hamza_syllables.zip">⬇ حمّل الملف (${AR(count)} مقطعاً)</a>`;
+      box.innerHTML = `<a class="btn ok" href="${url}" download="mathani_hamza_recordings.zip">⬇ حمّل الملف (${AR(count)} تسجيلاً)</a>`;
       box.firstElementChild.click(); return;
     }
   } catch (e) {
@@ -389,6 +411,8 @@ async function onAct(el) {
     toast(a === 'rec' || a === 'srec' ? 'تعذّر الوصول إلى الميكروفون. اسمح للتطبيق باستعماله من إعدادات المتصفح.' : 'تعذّر تشغيل الصوت. تأكد من الاتصال بالإنترنت أول مرة.');
   }
 }
+// الكلمة: تسجيل المعلم إن وُجد، وإلا من القارئ
+async function playWordUI(a, w) { if (!(await Audio3.playSyl(`w${a}_${w}`))) await Audio3.playWord(a, w); }
 async function playAyahUI(n, opt) {
   const words = [...document.querySelectorAll(`.ayah .wd[data-a="${n}"]`)];
   await Audio3.playAyah(n, Object.assign({}, opt, { onWord: i => words.forEach(w => w.classList.toggle('on', +w.dataset.wi === i)) }));
@@ -421,7 +445,9 @@ window.addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); }
   try { D = await (await fetch('data/fatiha.json')).json(); }
   catch (e) { app.innerHTML = '<main><p class="lead">تعذّر تحميل البيانات. أعد فتح التطبيق.</p></main>'; return; }
   try { const a = await Studio.all(); for (const k in a) { studioRecs[k] = 1; Audio3.setLocal(k, a[k].blob); } } catch (e) {}
+  try { const ix = await Audio3.loadSylIndex(); for (const k in ix.files || {}) studioRecs[k] = studioRecs[k] || 2; } catch (e) {}
   render();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+    let done = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } }); }
 })();
 }
